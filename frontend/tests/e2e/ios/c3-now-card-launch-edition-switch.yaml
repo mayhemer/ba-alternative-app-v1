@@ -1,0 +1,44 @@
+# C3 · A launch by the now card's link is acted on once: an edition switch
+# afterwards stays on Settings.
+#
+# The card's link cold-starts the app and opens My plan. iOS keeps that link as
+# the launch URL for the whole process, and an edition switch mounts the app
+# again from scratch (store/StartupGate), so a handler that asked for it again
+# would open My plan a second time (navigation/incomingLinks.ts).
+#
+# Native only: a launch by a link, through the system, and the startup gate's
+# remount in the release build. The once-per-process rule is Jest's
+# (navigation/incomingLinks.test.ts, shell/useNowCardLinkHandler.test.tsx);
+# B3 opens the link in a running app, which leaves the launch URL empty.
+#
+# Launch C, after C2. The link launches the app without launch arguments: it
+# reads English because C1 chose English in Settings, and runs on the real
+# clock. It switches the edition twice, so one of the switches changes it
+# whichever edition C2 left, and it ends on BA2025, the default.
+appId: cz.janbambas.ba
+---
+- stopApp
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: "ba://my-plan/now"
+      ARRIVED: ".*Nothing (picked|planned) for this day.*"
+- runFlow:
+    file: common/open-section.yaml
+    env: { SECTION: "Settings" }
+# The editions are a dropdown: open it, then pick. A switch shows the loading
+# screen, then the app again, on Settings; reaching the field again is the check.
+- tapOn: "Festival edition, .*"
+- tapOn: "BA2024"
+- extendedWaitUntil:
+    visible: "Festival edition, BA2024"
+    timeout: 30000
+- tapOn: "Festival edition, .*"
+- tapOn: "BA2025"
+- extendedWaitUntil:
+    visible: "Festival edition, BA2025"
+    timeout: 30000
+# The handler would land on My plan as soon as the navigator is ready again.
+- waitForAnimationToEnd
+- assertVisible: "Festival edition, BA2025"
+- assertNotVisible: ".*Nothing (picked|planned) for this day.*"

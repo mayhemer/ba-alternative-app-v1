@@ -40,7 +40,7 @@ The suite runs as three launches, in the order `tests/e2e/ios/config.yaml` lists
 |---|---|---|
 | A | fresh, the real clock, no picks | `a1`–`a8`: startup, drawer sections, search, jump to a set, the star selector, two quick star presses, picks after a restart, an offline cold start |
 | B | seeded as a returning user (`e2eSeed: returning-user`), Wednesday 14:10 (`e2eNow`) | `b1`–`b10`: My plan's clashes, the now pill landing on My plan at now, the now card's link, the conflict sheet, a day's restored end, a search landing then a jump, a share link, the Support Program's lens, My plan turned between the list and the timeline without scrolling, landing in the same place every time; `b9` (a pull past the top opening a panel) is out of the run while the pull is switched off |
-| C | fresh, the system in Czech | `c1`, `c2`: the language, the edition switch |
+| C | fresh, the system in Czech | `c1`–`c3`: the language, the edition switch, an edition switch after a launch by the now card's link staying on Settings |
 
 The first scenario of a launch clears the app (`common/launch-fresh.yaml`,
 `common/launch-returning-user.yaml`, or C1's own Czech launch); every later one starts with a relaunch

@@ -10,6 +10,7 @@ import { useArtistDetail } from '../features/artist-detail/ArtistDetailContext';
 import { useConflictDetail } from '../features/conflicts/ConflictDetailContext';
 import { useOpenStarSelector, useStarSelectorActions, type MeasurableStar } from '../features/interests/StarSelectorContext';
 import { navigationRef } from '../navigation/navigationRef';
+import { forgetLaunchLinkHandOuts } from '../navigation/incomingLinks';
 // The drawer joins the overlay hub when this module loads, as it does in the app.
 import '../navigation/drawerOverlay';
 import type { DbArtist, DbEvent } from '../types/backend';
@@ -80,6 +81,7 @@ async function tapCard(): Promise<void> {
 }
 
 beforeEach(() => {
+  forgetLaunchLinkHandOuts();
   urlListener = null;
   readyListener = null;
   linking.getInitialURL.mockResolvedValue(null);
@@ -94,9 +96,10 @@ beforeEach(() => {
   });
 });
 
-async function mount(): Promise<void> {
-  await render(<FeatureProviders><Probe /></FeatureProviders>);
+async function mount(): Promise<ReturnType<typeof render>> {
+  const view = await render(<FeatureProviders><Probe /></FeatureProviders>);
   await act(async () => { await Promise.resolve(); });
+  return view;
 }
 
 it('opens My plan at now when the card launched the app', async () => {
@@ -199,4 +202,29 @@ it('closes an open star selector', async () => {
   expect(openStar).not.toBeNull();
   await tapCard();
   expect(openStar).toBeNull();
+});
+
+// A remount of AppShell — an edition or language switch causes one — must not
+// act on the launch link again: it stays the launch URL for the whole process.
+
+it('does not open My plan again after a remount when the card launched the app', async () => {
+  linking.getInitialURL.mockResolvedValue('ba://my-plan/now');
+  const view = await mount();
+  expect(nav.navigate).toHaveBeenCalledWith('MyPlan');
+  await act(async () => { await view.unmount(); });
+  nav.navigate.mockClear();
+  await mount();
+  expect(nav.navigate).not.toHaveBeenCalled();
+  expect(store.takeLanding()).toBeNull();
+});
+
+it('still opens My plan for a tap after the remount', async () => {
+  linking.getInitialURL.mockResolvedValue('ba://my-plan/now');
+  const view = await mount();
+  await act(async () => { await view.unmount(); });
+  nav.navigate.mockClear();
+  await mount();
+  await tapCard();
+  expect(nav.navigate).toHaveBeenCalledWith('MyPlan');
+  expect(store.takeLanding()).toEqual({ kind: 'now' });
 });

@@ -1,8 +1,8 @@
 import { strings } from '../i18n/strings';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
-import * as Linking from 'expo-linking';
 import { navigationRef } from './navigationRef';
+import { subscribeToLinks } from './incomingLinks';
 import { useFeedback } from '../shell/ScreenUIContext';
 import { useOpenSharedSchedule } from '../features/social/useOpenSharedSchedule';
 import { extractShareToken, SHARE_LINK_PATH } from '../adapters/baShareApiAdapter';
@@ -54,8 +54,8 @@ export function useShareLinkHandler(): void {
       }
     }
 
-    Linking.getInitialURL().then(handle);
-    const sub = Linking.addEventListener('url', (event) => { void handle(event.url); });
-    return () => sub.remove();
+    // The launch link only once per process, not again after an AppShell
+    // remount (an edition or language switch): navigation/incomingLinks.
+    return subscribeToLinks('share-link', (url) => { void handle(url); });
   }, []);
 }

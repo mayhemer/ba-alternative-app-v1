@@ -223,7 +223,9 @@ content intent). `shell/useNowCardLinkHandler` opens My plan on today, scrolled 
 as the now pill off My plan (`shell/openPlanAtNow.ts`). First, as for the pill, everything open over
 the screen closes (`utils/overlayHub` `closeAll`: the search, a panel, the drawer, the artist or conflict
 sheet, the star selector). On a cold start it waits for the navigator's restored state, then closes
-and lands on top of it.
+and lands on top of it. A card that launched the app is acted on once: an edition or language switch,
+which mounts AppShell again, does not open My plan again (`navigation/incomingLinks.ts`,
+[deep-links.md](../build/deep-links.md#in-the-app)).
 
 ## Hand-over and switching
 
@@ -260,7 +262,7 @@ Every wakeup the card causes, for the battery audit:
 | Script, states, permission rule | `src/lib/nowCard.ts` |
 | The pill's selection, shared | `src/lib/nowPillSet.ts` |
 | Hand-over, permission ask | `src/shell/NowCardSync.tsx` |
-| Tap | `src/navigation/nowCardLink.ts`, `src/shell/useNowCardLinkHandler.ts`, `src/shell/openPlanAtNow.ts` |
+| Tap | `src/navigation/nowCardLink.ts`, `src/shell/useNowCardLinkHandler.ts`, `src/shell/openPlanAtNow.ts`, `src/navigation/incomingLinks.ts` |
 | Native module (JS side) | `modules/now-card/index.ts` |
 | iOS: start/update/end, background refresh | `modules/now-card/ios/` |
 | iOS: the card's look | `targets/now-card/` (widget extension, `@bacons/apple-targets`) |

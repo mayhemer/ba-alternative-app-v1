@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import * as Linking from 'expo-linking';
 import { navigationRef } from '../navigation/navigationRef';
 import { isNowCardLink } from '../navigation/nowCardLink';
+import { subscribeToLinks } from '../navigation/incomingLinks';
 import { usePlanStore } from '../screens/my-plan/PlanContext';
 import { openPlanAtNow } from './openPlanAtNow';
 import { closeAll } from '../utils/overlayHub';
@@ -47,16 +47,17 @@ export function useNowCardLinkHandler(): void {
       });
     }
 
-    function handle(url: string | null): void {
+    function handle(url: string): void {
       if (isNowCardLink(url)) {
         open();
       }
     }
 
-    void Linking.getInitialURL().then(handle);
-    const sub = Linking.addEventListener('url', (event) => { handle(event.url); });
+    // The launch link only once per process: an AppShell remount (an edition or
+    // language switch) must not open My plan again (navigation/incomingLinks).
+    const unsubscribe = subscribeToLinks('now-card', handle);
     return () => {
-      sub.remove();
+      unsubscribe();
       stopWaiting?.();
     };
   }, []);

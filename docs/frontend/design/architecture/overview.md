@@ -54,7 +54,7 @@ src/
   adapters/       # API-specific fetchers (swappable)
   auth/           # Cognito config, token storage, sign-in/out, AuthContext
   cache/          # Cache service (UI's only data source) + social cache
-  navigation/     # Navigator, back-history tracking, share-link handling
+  navigation/     # Navigator, back-history tracking, incoming links, share-link handling
   store/          # App context + cache store binding + startup gate + UI-state persistence
   styling/        # Design tokens
   sync/           # Background sync service + festival date config

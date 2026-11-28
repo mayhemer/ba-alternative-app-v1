@@ -18,6 +18,22 @@
       {
         "selector": "JSXOpeningElement[name.name='Pressable'] > JSXAttribute[name.name='style'] > JSXExpressionContainer > :matches(ArrowFunctionExpression, FunctionExpression)",
         "message": "NativeWind wraps Pressable on native and drops a function style (the whole style is lost on iOS/Android; web and Jest still apply it). Track pressed with onPressIn/onPressOut and pass a plain style, as NowPill does."
+      },
+      {
+        "selector": "MemberExpression[object.name='Linking'][property.name=/^(getInitialURL|addEventListener|useURL|useLinkingURL)$/]",
+        "message": "Incoming links go through navigation/incomingLinks (subscribeToLinks): the launch link stays getInitialURL's answer for the whole process, and AppShell remounts on an edition or language switch, so a handler asking it directly acts on it again (docs/frontend/build/deep-links.md, In the app)."
+      }
+    ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "expo-linking",
+            "importNames": ["getInitialURL", "addEventListener", "useURL", "useLinkingURL"],
+            "message": "Incoming links go through navigation/incomingLinks (subscribeToLinks): the launch link stays getInitialURL's answer for the whole process, and AppShell remounts on an edition or language switch, so a handler asking it directly acts on it again (docs/frontend/build/deep-links.md, In the app)."
+          }
+        ]
       }
     ],
     "import/no-restricted-paths": [

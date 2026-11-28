@@ -3,6 +3,20 @@
 `ba://my-plan/now` is the lock-screen now card's tap (iOS Live Activity, Android notification): a plain
 scheme link, no web host involved; it opens My plan at now ([lock-screen.md](../design/lock-screen.md)).
 
+## In the app
+
+The link handlers (`shell/useNowCardLinkHandler`, `navigation/useShareLinkHandler`) hear of links only
+through `navigation/incomingLinks.ts` (`subscribeToLinks`), never from expo-linking directly. The link
+that launched the app stays `getInitialURL()`'s answer for the whole process, and AppShell is mounted
+again from scratch on an edition switch (`store/StartupGate` shows its loading screen meanwhile) and on
+a language switch (`App.tsx` keys the content on it). So the module remembers, outside React, which
+handler has had the launch link: each gets it once per process. Links arriving while the app runs reach
+every handler that is mounted. Lint (`.eslintrc.json`) refuses `Linking.getInitialURL`, `addEventListener`,
+`useURL` and `useLinkingURL` anywhere else, React Native's `Linking` included. iOS E2E `c3` checks it
+in the release build: a launch by the now card's link, then an edition switch, stays on Settings.
+
+## Web host
+
 `app.json` declares iOS `associatedDomains` and an Android `autoVerify` intent filter for
 `ba.janbambas.cz/add-friend`. Both require files served from the web host, which live in
 `frontend/public/.well-known/` — `expo export` copies `public/` verbatim into `dist/`, so they ship with
