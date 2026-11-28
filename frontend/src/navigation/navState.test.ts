@@ -1,5 +1,5 @@
 import type { NavigationState } from '@react-navigation/native';
-import { sanitizeNavState } from './navState';
+import { restoredNavState, sanitizeNavState, savedNavState } from './navState';
 
 // ── Restoring the saved navigation state ──────────────────────────────────────
 //
@@ -39,4 +39,53 @@ it('drops it even when the unknown route is not the active one', () => {
 
 it('passes "nothing saved" through', () => {
   expect(sanitizeNavState(undefined, ROUTES)).toBeUndefined();
+});
+
+// ── Saved per edition ─────────────────────────────────────────────────────────
+//
+// The state is saved with the edition it was saved under. AppShell mounts again
+// on a language switch and on an edition switch: the same edition restores the
+// screen, another one starts on the navigator's default, the artist list.
+//
+// Dimensions: the edition saved with it (the selected one, another one, none:
+// saved by a release before this); the routes (all known, one removed);
+// nothing saved; what is stored is not a state at all.
+
+/** As AppShell stores it: JSON, read back. */
+function stored(value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value));
+}
+
+it('restores a state saved under the selected edition', () => {
+  const state = drawerState(['ArtistList', 'Settings'], 1);
+  expect(restoredNavState(stored(savedNavState('ba2025', state)), 'ba2025', ROUTES)).toEqual(state);
+});
+
+it('starts on the default when the state was saved under another edition', () => {
+  const state = drawerState(['ArtistList', 'Settings'], 1);
+  expect(restoredNavState(stored(savedNavState('ba2025', state)), 'ba2024', ROUTES)).toBeUndefined();
+});
+
+it('restores a state saved before the edition was saved with it', () => {
+  const state = drawerState(['ArtistList', 'Settings'], 1);
+  expect(restoredNavState(stored(state), 'ba2024', ROUTES)).toEqual(state);
+});
+
+it('still drops a state of the selected edition naming a removed route', () => {
+  const state = drawerState(['ArtistList', 'Conflicts'], 1);
+  expect(restoredNavState(stored(savedNavState('ba2025', state)), 'ba2025', ROUTES)).toBeUndefined();
+});
+
+it('still drops an old state naming a removed route', () => {
+  const state = drawerState(['ArtistList', 'Conflicts'], 1);
+  expect(restoredNavState(stored(state), 'ba2025', ROUTES)).toBeUndefined();
+});
+
+it('starts on the default when nothing was saved', () => {
+  expect(restoredNavState(null, 'ba2025', ROUTES)).toBeUndefined();
+});
+
+it('starts on the default when what was saved is not a state', () => {
+  expect(restoredNavState(stored({ slug: 'ba2025' }), 'ba2025', ROUTES)).toBeUndefined();
+  expect(restoredNavState(stored('Settings'), 'ba2025', ROUTES)).toBeUndefined();
 });

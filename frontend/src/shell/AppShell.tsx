@@ -20,7 +20,8 @@ import { useShareLinkHandler } from '../navigation/useShareLinkHandler';
 import { useNowCardLinkHandler } from './useNowCardLinkHandler';
 import { NowCardSync } from './NowCardSync';
 import { AppNavigator, DRAWER_ROUTE_NAMES } from '../navigation/AppNavigator';
-import { sanitizeNavState } from '../navigation/navState';
+import { restoredNavState, savedNavState } from '../navigation/navState';
+import { useSelectedSlug } from '../store/AppContext';
 import { BackHistoryTracker } from '../navigation/BackHistoryTracker';
 import { observe, type ScreenName } from '../navigation/backHistory';
 import { navigationRef } from '../navigation/navigationRef';
@@ -30,6 +31,12 @@ import { colors } from '../styling/tokens';
 const NAV_STATE_KEY = 'navigation:state';
 
 export function AppShell() {
+  // The edition this mount belongs to. A switch remounts AppShell, but only
+  // after one more render of the old tree with the new slug (store/StartupGate
+  // stops showing the app in an effect): a navigation in that render is still
+  // the old edition's.
+  const selectedSlug = useSelectedSlug();
+  const [slug] = useState(selectedSlug);
   const [initialState, setInitialState] = useState<NavigationState | undefined>(undefined);
   const [isReady, setIsReady] = useState(false);
   const { isShort } = useLayoutMode();
@@ -47,22 +54,22 @@ export function AppShell() {
   // A tap on the lock-screen now card: My plan at now (cold start + while running).
   useNowCardLinkHandler();
 
+  // The last screen comes back, unless the edition changed since it was saved:
+  // another edition starts on the artist list, the navigator's default
+  // (navigation/navState restoredNavState). So does a state naming a screen
+  // that is gone (Conflicts became My plan).
   useEffect(() => {
     async function restoreState(): Promise<void> {
       const stored = await AsyncStorage.getItem(NAV_STATE_KEY);
-      if (stored !== null) {
-        // A state saved by an older release may name a screen that is gone
-        // (Conflicts became My plan): start from the default then.
-        setInitialState(sanitizeNavState(JSON.parse(stored) as NavigationState, DRAWER_ROUTE_NAMES));
-      }
+      setInitialState(restoredNavState(stored === null ? null : JSON.parse(stored), slug, DRAWER_ROUTE_NAMES));
       setIsReady(true);
     }
     void restoreState();
-  }, []);
+  }, [slug]);
 
   const handleStateChange = useCallback((state: NavigationState | undefined): void => {
     if (state !== undefined) {
-      void AsyncStorage.setItem(NAV_STATE_KEY, JSON.stringify(state));
+      void AsyncStorage.setItem(NAV_STATE_KEY, JSON.stringify(savedNavState(slug, state)));
       // The back history's only source for the current screen — the navigator's
       // own state never reaches the contexts BackHistoryTracker watches. The
       // drawer's open/closed entry in `state.history` is deliberately ignored.
@@ -71,7 +78,7 @@ export function AppShell() {
         observe({ screen: route.name as ScreenName });
       }
     }
-  }, []);
+  }, [slug]);
 
   if (!isReady) { 
     return <View style={{ flex: 1, backgroundColor: colors.background }} />; 

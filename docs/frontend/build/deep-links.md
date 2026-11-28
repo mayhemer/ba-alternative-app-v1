@@ -13,7 +13,8 @@ a language switch (`App.tsx` keys the content on it). So the module remembers, o
 handler has had the launch link: each gets it once per process. Links arriving while the app runs reach
 every handler that is mounted. Lint (`.eslintrc.json`) refuses `Linking.getInitialURL`, `addEventListener`,
 `useURL` and `useLinkingURL` anywhere else, React Native's `Linking` included. iOS E2E `c3` checks it
-in the release build: a launch by the now card's link, then an edition switch, stays on Settings.
+in the release build: a launch by the now card's link, then an edition switch, opens the artist list
+(where every edition switch lands), not My plan again.
 
 ## Web host
 

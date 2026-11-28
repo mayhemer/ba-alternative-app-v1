@@ -1,4 +1,4 @@
-# C2 · Switching the edition reloads the lineup.
+# C2 · Switching the edition reloads the lineup and opens the artist list.
 #
 # Native only: the native dropdown, then the startup gate run again for the new
 # edition, its fetch and the native list.
@@ -11,11 +11,11 @@ appId: cz.janbambas.ba
 # The editions are a dropdown: open it, then pick.
 - tapOn: "Festival edition, .*"
 - tapOn: "BA2024"
-- runFlow:
-    file: common/open-section.yaml
-    env: { SECTION: "Artists" }
-# Each name exists in only one edition's lineup.
+# The app comes back on the artist list, not on Settings, without opening it
+# (navigation/navState restoredNavState). Each name exists in only one
+# edition's lineup.
 - extendedWaitUntil:
     visible: ".*1914.*"
     timeout: 30000
 - assertNotVisible: ".*3 INCHES OF BLOOD.*"
+- assertNotVisible: "Festival edition, .*"

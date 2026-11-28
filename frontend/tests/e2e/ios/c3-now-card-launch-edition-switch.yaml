@@ -1,10 +1,11 @@
 # C3 · A launch by the now card's link is acted on once: an edition switch
-# afterwards stays on Settings.
+# afterwards opens the artist list, not My plan again.
 #
 # The card's link cold-starts the app and opens My plan. iOS keeps that link as
 # the launch URL for the whole process, and an edition switch mounts the app
 # again from scratch (store/StartupGate), so a handler that asked for it again
-# would open My plan a second time (navigation/incomingLinks.ts).
+# would open My plan a second time (navigation/incomingLinks.ts). An edition
+# switch opens the artist list (navigation/navState restoredNavState).
 #
 # Native only: a launch by a link, through the system, and the startup gate's
 # remount in the release build. The once-per-process rule is Jest's
@@ -13,8 +14,9 @@
 #
 # Launch C, after C2. The link launches the app without launch arguments: it
 # reads English because C1 chose English in Settings, and runs on the real
-# clock. It switches the edition twice, so one of the switches changes it
-# whichever edition C2 left, and it ends on BA2025, the default.
+# clock. The checked switch goes from BA2024 to BA2025, the default, so it
+# changes the edition and ends on BA2025; C2 leaves BA2024, and a run on
+# BA2025 switches there first.
 appId: cz.janbambas.ba
 ---
 - stopApp
@@ -26,19 +28,27 @@ appId: cz.janbambas.ba
 - runFlow:
     file: common/open-section.yaml
     env: { SECTION: "Settings" }
-# The editions are a dropdown: open it, then pick. A switch shows the loading
-# screen, then the app again, on Settings; reaching the field again is the check.
-- tapOn: "Festival edition, .*"
-- tapOn: "BA2024"
-- extendedWaitUntil:
-    visible: "Festival edition, BA2024"
-    timeout: 30000
-- tapOn: "Festival edition, .*"
+- runFlow:
+    when:
+      visible: "Festival edition, BA2025"
+    commands:
+      - tapOn: "Festival edition, .*"
+      - tapOn: "BA2024"
+      - extendedWaitUntil:
+          visible: ".*1914.*"
+          timeout: 30000
+      - runFlow:
+          file: common/open-section.yaml
+          env: { SECTION: "Settings" }
+# The editions are a dropdown: open it, then pick.
+- tapOn: "Festival edition, BA2024"
 - tapOn: "BA2025"
+# The 2025 lineup: the artist list, as after any switch.
 - extendedWaitUntil:
-    visible: "Festival edition, BA2025"
+    visible: ".*3 INCHES OF BLOOD.*"
     timeout: 30000
 # The handler would land on My plan as soon as the navigator is ready again.
 - waitForAnimationToEnd
-- assertVisible: "Festival edition, BA2025"
+- assertVisible: ".*3 INCHES OF BLOOD.*"
 - assertNotVisible: ".*Nothing (picked|planned) for this day.*"
+- assertNotVisible: "Festival edition, .*"

@@ -79,3 +79,23 @@ test('persists the chosen edition across a reload', async ({ appPage }) => {
   const stored = await appPage.evaluate(() => window.localStorage.getItem('app:selectedSlug'));
   expect(stored).toBe('ba2024');
 });
+
+test('switching the edition opens the artist list', async ({ appPage }) => {
+  await appPage.goto('/');
+  await expect(appPage.getByText('LOADING ARTISTS…')).toHaveCount(0, { timeout: 20_000 });
+
+  await appPage.getByText('Settings', { exact: true }).first().click();
+  await expect(appPage.getByText('Festival Edition', { exact: true })).toBeVisible();
+  await appPage.getByText('BA2025', { exact: true }).click();
+  await appPage.getByText('BA2024', { exact: true }).click();
+
+  // On the artist list, without opening it: the 2024 lineup, and Settings gone.
+  await expect(appPage.getByText('1914', { exact: false }).first()).toBeVisible({ timeout: 20_000 });
+  await expect(appPage.getByText('Festival Edition', { exact: true }).filter({ visible: true })).toHaveCount(0);
+
+  // A reload keeps the screen: the state is the new edition's now.
+  await appPage.getByText('Settings', { exact: true }).first().click();
+  await expect(appPage.getByText('Festival Edition', { exact: true })).toBeVisible();
+  await appPage.reload();
+  await expect(appPage.getByText('Festival Edition', { exact: true })).toBeVisible({ timeout: 20_000 });
+});

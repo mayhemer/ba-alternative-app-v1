@@ -18,6 +18,17 @@
   platform's own (Android hardware back, web popstate), handled by `BackHistoryTracker`, plus a
   web-only ✕ in the detail header. See the back-history section above.
 
+## Screen at launch
+
+The app opens on the screen it was left on: AppShell saves the navigator's state on every change,
+with the festival edition it belongs to, and restores it when it mounts (`navigation/navState.ts`
+`restoredNavState`). AppShell mounts again from scratch on a language switch, which comes back to the
+same screen (Settings), and on an edition switch, which opens the artist list, the navigator's
+default: from the Settings dropdown, a share link, or a share token pasted into the lens panel alike.
+It is decided before the navigator exists, so nothing navigates once it is ready. A first launch, a
+saved state naming a screen that is gone, and one from another edition all start on the artist list;
+a state saved before the edition was stored with it counts as the selected edition's.
+
 ## Top Bar
 
 - Present on every screen. Two modes, no layout shift between them:
