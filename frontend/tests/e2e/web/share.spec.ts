@@ -46,3 +46,21 @@ test('a revoked or unknown share link says so', async ({ appPage }) => {
   // Nothing narrowed: the full lineup is still there.
   await expect(appPage.getByText(FIRST_ARTIST, { exact: true }).first()).toBeVisible();
 });
+
+test('a share link from another edition switches to it and says whose schedule it is', async ({ appPage }) => {
+  // On BA2024 when the link comes; the friend's schedule is BA2025's. Set on
+  // every load, but the switch remounts the app in place: there is no reload.
+  await appPage.addInitScript(() => { window.localStorage.setItem('app:selectedSlug', 'ba2024'); });
+  await serveSiteFromLocalBuild(appPage);
+  await appPage.goto(`${SITE}/add-friend/${FIXTURE_SHARE_TOKEN}`);
+
+  // The toast comes with the new edition's app, not the one the switch removed.
+  await expect(appPage.getByText(`Viewing ${FIXTURE_FRIEND_LABEL}'s schedule`)).toBeVisible({ timeout: 20_000 });
+  await expect(appPage.getByText('EXORCIZPHOBIA', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(appPage.getByText('CRYSTAL LAKE', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  // The lens is on the friend in the new edition too: their two picks, and nobody else.
+  await expect(appPage.getByText(FIRST_ARTIST, { exact: true })).toHaveCount(0);
+  expect(await appPage.evaluate(() => window.localStorage.getItem('app:selectedSlug'))).toBe('ba2025');
+  // The token is taken out of the address bar here too.
+  expect(new URL(appPage.url()).pathname).toBe('/');
+});

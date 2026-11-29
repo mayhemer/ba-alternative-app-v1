@@ -2,11 +2,13 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useReducer,
   useRef,
 } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
+import { carryAcrossRemount, takeAcrossRemount } from '../utils/acrossRemount';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -98,6 +100,18 @@ function screenUIReducer(state: ScreenUIState, action: ScreenUIAction): ScreenUI
   }
 }
 
+// ── A toast across a remount of the app ───────────────────────────────────────
+//
+// An edition or language switch mounts the app again from scratch, this
+// provider included (utils/acrossRemount). A plain toast still up when it
+// unmounts is shown again by the next one, with its full time: the user never
+// saw it behind the loading screen. A progress toast is not: its tracker's
+// confirm and warn belong to the provider that started it.
+
+const TOAST_ACROSS_REMOUNT = 'feedback-toast';
+
+type ToastUp = { text: string; variant: FeedbackVariant; anchor?: FeedbackAnchor; durationMs: number };
+
 // ── Contexts ──────────────────────────────────────────────────────────────────
 
 const ScreenUIActionsContext = createContext<ScreenUIActionsContextValue | null>(null);
@@ -106,6 +120,8 @@ const ScreenUIStateContext = createContext<ScreenUIStateContextValue | null>(nul
 export function ScreenUIProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(screenUIReducer, defaultState);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The plain toast up now, until it is dismissed, times out or is replaced.
+  const toastUpRef = useRef<ToastUp | null>(null);
 
   // Tracker identity — incremented on each startProgress call.
   // Stale trackers whose id no longer matches are silently ignored (last-one-wins).
@@ -135,6 +151,7 @@ export function ScreenUIProvider({ children }: { children: React.ReactNode }) {
   const dismissFeedback = useCallback((): void => {
     clearDismissTimer();
     activeTrackerIdRef.current = 0;
+    toastUpRef.current = null;
     setFeedback(null);
   }, [clearDismissTimer, setFeedback]);
 
@@ -145,9 +162,11 @@ export function ScreenUIProvider({ children }: { children: React.ReactNode }) {
   ): void => {
     clearDismissTimer();
     activeTrackerIdRef.current = 0;
+    toastUpRef.current = { text, variant, anchor, durationMs };
     setFeedback({ text, variant, anchor });
     if (durationMs > 0) {
       dismissTimerRef.current = setTimeout(() => {
+        toastUpRef.current = null;
         setFeedback(null);
         dismissTimerRef.current = null;
       }, durationMs);
@@ -160,6 +179,7 @@ export function ScreenUIProvider({ children }: { children: React.ReactNode }) {
     trackerCounterRef.current += 1;
     const trackerId = trackerCounterRef.current;
     activeTrackerIdRef.current = trackerId;
+    toastUpRef.current = null;
 
     setFeedback({ text, variant: 'progress', anchor });
 
@@ -193,6 +213,20 @@ export function ScreenUIProvider({ children }: { children: React.ReactNode }) {
 
     return { confirm, warn, wrap };
   }, [clearDismissTimer, setFeedback]);
+
+  // The toast the app this mount replaces left up, shown again; this one's left
+  // for the next mount as it unmounts.
+  useEffect(() => {
+    const carried = takeAcrossRemount<ToastUp>(TOAST_ACROSS_REMOUNT);
+    if (carried !== null) {
+      showFeedback(carried.text, carried.variant, { anchor: carried.anchor, durationMs: carried.durationMs });
+    }
+    const toastUp = toastUpRef;
+    return () => {
+      carryAcrossRemount(TOAST_ACROSS_REMOUNT, toastUp.current);
+      clearDismissTimer();
+    };
+  }, [showFeedback, clearDismissTimer]);
 
   const actionsValue = useMemo(
     () => ({ setTopBar, setBottomBar, showFeedback, startProgress, dismissFeedback }),

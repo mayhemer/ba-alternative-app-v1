@@ -7,9 +7,10 @@ import type { FriendSchedule } from '../../cache/socialCache';
 /**
  * Fetches a shared schedule by token, adds it to the friends list, switches to
  * its festival edition when it differs from the current one, and focuses the lens
- * on it. Shared by the paste flow (LensPanel) and the deep-link handler so the two
- * can't diverge — a friend's picks reference artist IDs in *their* edition, so the
- * app must be on that edition to render them.
+ * on it. Used by the share-link handler (navigation/useShareLinkHandler). A
+ * friend's picks reference artist IDs in *their* edition, so the app must be on
+ * that edition to render them. Switching mounts the app again from scratch; the
+ * lens carries the friend's scope over that (LensContext).
  *
  * Returns the loaded FriendSchedule (for feedback); throws if the fetch fails.
  */

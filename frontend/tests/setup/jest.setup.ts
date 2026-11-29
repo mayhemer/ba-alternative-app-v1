@@ -3,6 +3,7 @@
 import { Platform } from 'react-native';
 import { setCurrentTimeMs } from '../../src/utils/clock';
 import { loadFonts } from '../../src/styling/fonts';
+import { forgetAcrossRemount } from '../../src/utils/acrossRemount';
 
 // AsyncStorage is a native module; its maintained mock keeps an in-memory map,
 // which is what the cache and UI-state persistence tests read back.
@@ -71,4 +72,12 @@ afterEach(() => {
   if (typeof globalThis.localStorage !== 'undefined') {
     globalThis.localStorage.clear();
   }
+});
+
+// What a provider leaves for the app's next mount (utils/acrossRemount) is
+// module state: a toast or lens left by one case's unmount must not show up in
+// the next. Before each case, as the previous one's providers unmount in its
+// cleanup.
+beforeEach(() => {
+  forgetAcrossRemount();
 });

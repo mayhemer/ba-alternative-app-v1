@@ -24,10 +24,18 @@ The app opens on the screen it was left on: AppShell saves the navigator's state
 with the festival edition it belongs to, and restores it when it mounts (`navigation/navState.ts`
 `restoredNavState`). AppShell mounts again from scratch on a language switch, which comes back to the
 same screen (Settings), and on an edition switch, which opens the artist list, the navigator's
-default: from the Settings dropdown, a share link, or a share token pasted into the lens panel alike.
+default, whether from the Settings dropdown or a share link for a friend in another edition.
 It is decided before the navigator exists, so nothing navigates once it is ready. A first launch, a
 saved state naming a screen that is gone, and one from another edition all start on the artist list;
 a state saved before the edition was stored with it counts as the selected edition's.
+
+What the user was just shown or had set up for the moment, and is not stored for the next launch,
+outlives the remount (`utils/acrossRemount`): each provider leaves it as it unmounts, and the next one
+takes it. The toast still up comes back with its full time (a progress toast does not: its tracker
+belongs to the old provider), and the lens keeps its scope, a friend's only while that friend is in the
+edition it mounts in (as after a share link switched to the friend's edition, or a language switch),
+otherwise the remembered one. App code just switches the edition and goes on; the share link sets the
+lens and shows its toast as it does within one edition.
 
 ## Top Bar
 

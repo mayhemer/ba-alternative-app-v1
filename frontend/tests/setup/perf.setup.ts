@@ -17,6 +17,18 @@ jest.mock('../../src/store/AppContext', () => {
   };
 });
 
+// Reassure mounts and unmounts each scenario many times within one case. What
+// a provider leaves for the app's next mount (utils/acrossRemount: the toast
+// still up, the lens) would carry from one run into the next, and a scenario
+// such as "lens to My picks" would start there already and measure nothing.
+// Every run is a fresh mount: nothing carries over in this suite.
+jest.mock('../../src/utils/acrossRemount', () => ({
+  carryAcrossRemount: () => undefined,
+  peekAcrossRemount: () => null,
+  takeAcrossRemount: () => null,
+  forgetAcrossRemount: () => undefined,
+}));
+
 // One auth value for the whole run, as the real provider memoises its own: new
 // functions on every call would make each render of InterestProvider rebuild
 // its callbacks and render their stable readers, which the app never does.
