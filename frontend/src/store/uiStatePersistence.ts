@@ -138,9 +138,17 @@ let snapshot: Snapshot = {
 
 // ── Hydration ────────────────────────────────────────────────────────────────
 
+// False until the snapshot has been read from storage. Each key is written whole,
+// so a write before that would put a default (plus the one change) over the
+// stored value: the writes are dropped until then (see flushDirty). Nothing can
+// write before it in the app, since the splash stays up until it has been read.
+let snapshotRead = false;
+
+// Rejects when storage cannot be read (the phone not unlocked since a restart),
+// so StartupGate reads it again rather than starting from the fallbacks.
 async function hydrateUiState(): Promise<void> {
   for (const key of KEYS) {
-    const raw = await AsyncStorage.getItem(ENTRIES[key].storageKey).catch(() => null);
+    const raw = await AsyncStorage.getItem(ENTRIES[key].storageKey);
     if (raw === null) {
       continue;
     }
@@ -151,23 +159,30 @@ async function hydrateUiState(): Promise<void> {
       // Corrupt value — keep the fallback already in the snapshot.
     }
   }
+  snapshotRead = true;
 }
 
 /**
  * Load all local persisted state (UI-state snapshot, the language chosen in
  * Settings, and the slug's local interests, notes, friends and own share) before the
  * splash lifts, so the providers can start from it and the app opens in its
- * language. Never rejects — storage errors fall back to defaults so
- * startup is never blocked. Stored data from older builds is migrated first.
+ * language. Stored data from older builds is migrated first.
+ *
+ * A stored value that cannot be parsed falls back to its default. Storage that
+ * cannot be read at all (the phone not unlocked since a restart) rejects:
+ * StartupGate keeps the splash up and calls this again (store/storageReadable),
+ * because opening on defaults would show the app empty and then write the
+ * defaults over the real data. Safe to repeat: it only reads, and the migration
+ * resolves a half-done run.
  */
 export async function hydrateLocalState(slug: string): Promise<void> {
   await migrateLocalStorage();
   await Promise.all([
-    hydrateUiState().catch(() => undefined),
+    hydrateUiState(),
     loadLanguageChoice(),
-    hydrateInterests(slug).catch(() => undefined),
-    hydrateNotes(slug).catch(() => undefined),
-    hydrateSocial(slug).catch(() => undefined),
+    hydrateInterests(slug),
+    hydrateNotes(slug),
+    hydrateSocial(slug),
   ]);
 }
 
@@ -183,6 +198,10 @@ const dirty = new Set<UiStateKey>();
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 
 function flushDirty(): void {
+  if (!snapshotRead) {
+    dirty.clear();
+    return;
+  }
   dirty.forEach((key) => {
     // key is a union here; serialize/value share the same K at runtime but TS
     // widens to the intersection, so read through a loosened view.

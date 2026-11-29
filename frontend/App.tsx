@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { AppProvider } from './src/store/AppContext';
 import { AuthProvider } from './src/auth/AuthContext';
 import { StartupGate } from './src/store/StartupGate';
+import { StorageGate } from './src/store/StorageGate';
 import { ScreenUIProvider } from './src/shell/ScreenUIContext';
 import { ArtistDetailProvider } from './src/features/artist-detail/ArtistDetailContext';
 import { ConflictDetailProvider } from './src/features/conflicts/ConflictDetailContext';
@@ -94,13 +95,15 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <AppProvider>
-        <AuthProvider>
-          <StartupGate>
-            <AppContent key={language} />
-          </StartupGate>
-        </AuthProvider>
-      </AppProvider>
+      <StorageGate>
+        <AppProvider>
+          <AuthProvider>
+            <StartupGate>
+              <AppContent key={language} />
+            </StartupGate>
+          </AuthProvider>
+        </AppProvider>
+      </StorageGate>
     </SafeAreaProvider>
   );
 }

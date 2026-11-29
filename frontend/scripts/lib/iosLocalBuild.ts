@@ -30,6 +30,12 @@ const SCHEME = 'BrutalAssaultalt';
 /** Xcode's derived data for the local E2E build; `clean:e2e:ios` deletes it. */
 export const LOCAL_BUILD_DIR = join(homedir(), 'Library', 'Developer', 'Xcode', 'DerivedData', `${SCHEME}-e2e`);
 
+// Signed to run locally (ad hoc, no team or profile), so the app carries its
+// entitlements: unsigned, it has no keychain access, every keychain read fails
+// (-34018), and the app waits on its splash for storage it can never read
+// (store/StorageGate).
+const SIGN_TO_RUN_LOCALLY = ['CODE_SIGN_IDENTITY=-', 'CODE_SIGN_STYLE=Manual', 'DEVELOPMENT_TEAM=', 'PROVISIONING_PROFILE_SPECIFIER='];
+
 /** The simulator runs the Mac's own architecture, so only that one is built. */
 const SIMULATOR_ARCH = process.arch === 'x64' ? 'x86_64' : 'arm64';
 
@@ -59,7 +65,7 @@ export function buildLocalSimulatorApp(root: string, profile: string): string {
     '-destination', 'generic/platform=iOS Simulator',
     '-derivedDataPath', LOCAL_BUILD_DIR,
     '-quiet',
-    'CODE_SIGNING_ALLOWED=NO',
+    ...SIGN_TO_RUN_LOCALLY,
     `ARCHS=${SIMULATOR_ARCH}`,
     'build',
   ], {

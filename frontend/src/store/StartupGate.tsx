@@ -4,6 +4,7 @@ import { useAppContext } from './AppContext';
 import { SplashScreen } from '../screens/splash/SplashScreen';
 import { startSync, stop as stopSync } from '../sync/backgroundSyncService';
 import { hydrateLocalState } from './uiStatePersistence';
+import { readWhenStorageReadable } from './storageReadable';
 import { loadFonts } from '../styling/fonts';
 import { perfMark, perfMarksEnabled } from '../utils/perfMarks';
 import { installTimeMode } from '../instrumentation/timeMode';
@@ -16,10 +17,15 @@ import { applyE2eTestSeedFromLaunch } from '../instrumentation/e2eTestSeeds';
 // data load, local-state hydration and font loading concurrently; one
 // Promise.all resolution flips the splash → full UI:
 //
-//   resolve slug → install the time mode
-//                → (load external data ∥ E2E seed, hydrate local state ∥ load fonts)
-//                → all done → lift splash, render full UI
-//                → (logged in) server interest sync
+//   storage readable (store/StorageGate, above the providers)
+//   → resolve slug → install the time mode
+//                  → (load external data ∥ E2E seed, hydrate local state ∥ load fonts)
+//                  → all done → lift splash, render full UI
+//                  → (logged in) server interest sync
+//
+// A storage read that fails at any step is read again until it succeeds, never
+// replaced by a default (store/storageReadable); the splash says what it waits
+// for meanwhile.
 //
 // Fonts are waited for so that nothing is drawn before its font is in — no text
 // in the fallback face, no icon that renders empty and then re-renders (see
@@ -81,8 +87,12 @@ export function StartupGate({ children }: { children: React.ReactNode }) {
       });
     });
 
-    // An E2E launch's seeded picks go in before local state reads them.
-    const localState = applyE2eTestSeedFromLaunch(slug).then(() => hydrateLocalState(slug));
+    // An E2E launch's seeded picks go in before local state reads them. Local
+    // state that cannot be read yet (the phone not unlocked since a restart) is
+    // read again until it can, with the splash up and saying so: opening on
+    // defaults would show the app empty and write them over the real data.
+    const localState = applyE2eTestSeedFromLaunch(slug)
+      .then(() => readWhenStorageReadable(() => hydrateLocalState(slug)));
 
     Promise.all([externalLoad, localState, loadFonts()])
       .then(() => { setReady(true); })

@@ -41,6 +41,22 @@ function myShareKey(slug: string): string {
 const loadedFriends: Record<string, FriendSchedule[]> = {};
 const loadedMyShare: Record<string, MyShare | null> = {};
 
+// ── Never written before read ───────────────────────────────────────────────────
+//
+// A save puts the edition's whole list, built by the caller from what was read.
+// For an edition never read (or whose read failed: the phone not unlocked since
+// a restart) that list is not built on the stored one, so the save is refused
+// rather than replacing the stored friends or share.
+
+const friendsRead = new Set<string>();
+const myShareRead = new Set<string>();
+
+function refuseUnread(read: Set<string>, slug: string, what: string): void {
+  if (!read.has(slug)) {
+    throw new Error(`${what} of ${slug} not read yet: not written`);
+  }
+}
+
 /** Loads an edition's friends and own share into memory. */
 export async function hydrateSocial(slug: string): Promise<void> {
   const [friends, share] = await Promise.all([loadFriends(slug), loadMyShare(slug)]);
@@ -62,6 +78,7 @@ export function getLoadedMyShare(slug: string): MyShare | null {
 
 export async function loadFriends(slug: string): Promise<FriendSchedule[]> {
   const raw = await AsyncStorage.getItem(friendsKey(slug));
+  friendsRead.add(slug);
   if (raw === null) { return []; }
   try {
     return (JSON.parse(raw) as FriendSchedule[]).map(withSharedStatusesOnly);
@@ -83,6 +100,7 @@ function withSharedStatusesOnly(friend: FriendSchedule): FriendSchedule {
 }
 
 export async function saveFriends(slug: string, friends: FriendSchedule[]): Promise<void> {
+  refuseUnread(friendsRead, slug, 'friends');
   loadedFriends[slug] = friends;
   await AsyncStorage.setItem(friendsKey(slug), JSON.stringify(friends));
 }
@@ -91,6 +109,7 @@ export async function saveFriends(slug: string, friends: FriendSchedule[]): Prom
 
 export async function loadMyShare(slug: string): Promise<MyShare | null> {
   const raw = await AsyncStorage.getItem(myShareKey(slug));
+  myShareRead.add(slug);
   if (raw === null) { return null; }
   try {
     return JSON.parse(raw) as MyShare;
@@ -100,6 +119,7 @@ export async function loadMyShare(slug: string): Promise<MyShare | null> {
 }
 
 export async function saveMyShare(slug: string, share: MyShare | null): Promise<void> {
+  refuseUnread(myShareRead, slug, 'own share');
   loadedMyShare[slug] = share;
   if (share === null) {
     await AsyncStorage.removeItem(myShareKey(slug));

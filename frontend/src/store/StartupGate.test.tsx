@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { AppState, Text, type AppStateStatus } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StartupGate } from './StartupGate';
 import { startSync, stop } from '../sync/backgroundSyncService';
@@ -244,5 +244,48 @@ describe('time mode and E2E seed', () => {
     await act(async () => { latestCallbacks().onFirstLoadSuccess(); await flush(); });
 
     expect(screen.getByText('error:no E2E seed "returning-usr"')).toBeTruthy();
+  });
+});
+
+// ── Local state that cannot be read yet ───────────────────────────────────────
+//
+// iOS may start the app before the phone is unlocked after a restart, when its
+// storage cannot be read. That is not "nothing stored": the splash stays up and
+// local state is read again, rather than opening the app on defaults.
+
+describe('when local state cannot be read yet', () => {
+  let appStateListener: ((state: AppStateStatus) => void) | null = null;
+
+  beforeEach(() => {
+    appStateListener = null;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      appStateListener = listener as (state: AppStateStatus) => void;
+      return { remove: () => { appStateListener = null; } };
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('holds the splash instead of showing an error or the app', async () => {
+    mockHydrate.mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await mount();
+    await act(async () => { latestCallbacks().onFirstLoadSuccess(); await flush(); });
+
+    expect(screen.queryByText('app')).toBeNull();
+    expect(screen.getByText('loading')).toBeTruthy();
+  });
+
+  it('reads local state again and opens the app once it can be read', async () => {
+    mockHydrate.mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await mount();
+    await act(async () => { latestCallbacks().onFirstLoadSuccess(); await flush(); });
+    await act(async () => { appStateListener?.('active'); await flush(); });
+
+    expect(mockHydrate).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('app')).toBeTruthy();
   });
 });

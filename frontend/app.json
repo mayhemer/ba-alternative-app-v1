@@ -69,6 +69,7 @@
       ],
       "@bacons/apple-targets",
       "./plugins/withNowCard",
+      "./plugins/withUnlockedReactStart",
       [
         "expo-localization",
         {

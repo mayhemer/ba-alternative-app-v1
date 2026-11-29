@@ -552,18 +552,49 @@ export function getLocalInterests(slug: string): Record<string, LocalInterest> |
 /**
  * Load interests for a slug from AsyncStorage into the in-memory cache.
  * Returns the hydrated map. Call once per slug change before reading interests.
+ * A stored value that cannot be parsed reads as no picks; storage that cannot be
+ * read rejects, leaving the slug unread.
  */
 export async function hydrateInterests(slug: string): Promise<Record<string, LocalInterest>> {
   const stored = await AsyncStorage.getItem(interestStorageKey(slug));
-  const map: Record<string, LocalInterest> = stored !== null ? JSON.parse(stored) : {};
+  let map: Record<string, LocalInterest> = {};
+  if (stored !== null) {
+    try {
+      map = JSON.parse(stored) as Record<string, LocalInterest>;
+    } catch (err: unknown) {
+      if (__DEV__) { console.warn('[cache] stored picks unreadable, starting empty', err); }
+    }
+  }
   interestCache[slug] = map;
   return map;
+}
+
+// Every write puts the slug's whole map, so it must start from what is stored: a
+// slug not read yet is read first, and if that fails the write fails with it,
+// leaving the stored picks as they are. Writes that wait for the same read share
+// it, so each one lands on top of the one before. A loaded slug does not wait at
+// all, which keeps a burst of writes in order.
+const interestReads: Record<string, Promise<unknown> | undefined> = {};
+
+async function ensureInterestsRead(slug: string): Promise<void> {
+  if (interestCache[slug] !== undefined) {
+    return;
+  }
+  let read = interestReads[slug];
+  if (read === undefined) {
+    read = hydrateInterests(slug).finally(() => { delete interestReads[slug]; });
+    interestReads[slug] = read;
+  }
+  await read;
 }
 
 /**
  * Update a single interest in memory and persist the whole slug map to AsyncStorage.
  * Returns a promise that resolves with the stored record once AsyncStorage write completes.
- * The in-memory update is synchronous; the promise covers the persistence step only.
+ * The in-memory update is synchronous once the slug's picks are loaded (startup
+ * loads the selected one); the promise covers the persistence step. Picks not
+ * loaded yet are read first, and the call rejects without writing if they
+ * cannot be.
  */
 export async function setInterest(
   slug: string,
@@ -571,7 +602,7 @@ export async function setInterest(
   status: InterestStatus,
 ): Promise<LocalInterest> {
   if (interestCache[slug] === undefined) {
-    interestCache[slug] = {};
+    await ensureInterestsRead(slug);
   }
   const record: LocalInterest = { status, updatedAt: realTimeMs() };
   interestCache[slug] = { ...interestCache[slug], [artistId]: record };
@@ -581,7 +612,8 @@ export async function setInterest(
 
 /**
  * Merge server interests into the local cache using latest-updatedAt-wins strategy.
- * Called after login when the server state is retrieved.
+ * Called after login when the server state is retrieved. Starts from the stored
+ * picks (read first if not loaded) and rejects without writing if they cannot be.
  *
  * Statuses this build does not know are taken as 'none'.
  */
@@ -589,8 +621,10 @@ export async function mergeServerInterests(
   slug: string,
   serverInterests: DbUserInterest[],
 ): Promise<Record<string, LocalInterest>> {
-  const local = interestCache[slug] ?? {};
-  const merged: Record<string, LocalInterest> = { ...local };
+  if (interestCache[slug] === undefined) {
+    await ensureInterestsRead(slug);
+  }
+  const merged: Record<string, LocalInterest> = { ...interestCache[slug] };
 
   for (const item of serverInterests) {
     // Composite SK is "{slug}#{artistId}"

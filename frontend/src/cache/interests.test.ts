@@ -238,3 +238,86 @@ describe('a pick set while the app shows another time', () => {
     expect(record).toEqual({ status: 'will_go', updatedAt: LATER });
   });
 });
+
+// ── Never written before they have been read ──────────────────────────────────
+//
+// The whole map is written on every change, so a write made before the stored
+// picks were read would replace all of them with the one just made. iOS can start
+// the app before the phone is unlocked, when storage cannot be read yet.
+
+describe('picks that have not been read yet', () => {
+  const getItem = AsyncStorage.getItem as jest.MockedFunction<typeof AsyncStorage.getItem>;
+
+  async function storeDirectly(slug: string, map: Record<string, LocalInterest>): Promise<void> {
+    await AsyncStorage.setItem(`user:interests:v2:${slug}`, JSON.stringify(map));
+  }
+
+  it('are read before a new pick is written, so the stored ones stay', async () => {
+    const slug = freshSlug();
+    await storeDirectly(slug, { a1: { status: 'will_go', updatedAt: EARLIER } });
+    setCurrentTimeMs(LATER);
+
+    await setInterest(slug, 'a2', 'maybe');
+
+    expect(await storedFor(slug)).toEqual({
+      a1: { status: 'will_go', updatedAt: EARLIER },
+      a2: { status: 'maybe', updatedAt: LATER },
+    });
+  });
+
+  it('are not written over when they cannot be read', async () => {
+    const slug = freshSlug();
+    await storeDirectly(slug, { a1: { status: 'will_go', updatedAt: EARLIER } });
+    getItem.mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await expect(setInterest(slug, 'a2', 'maybe')).rejects.toThrow('storage unavailable');
+
+    expect(await storedFor(slug)).toEqual({ a1: { status: 'will_go', updatedAt: EARLIER } });
+  });
+
+  it('are read before the server\'s are merged in, so a local-only pick stays', async () => {
+    const slug = freshSlug();
+    await storeDirectly(slug, { local: { status: 'will_go', updatedAt: EARLIER } });
+
+    await mergeServerInterests(slug, [serverEntry(slug, 'remote', 'maybe', LATER)]);
+
+    expect(await storedFor(slug)).toEqual({
+      local: { status: 'will_go', updatedAt: EARLIER },
+      remote: { status: 'maybe', updatedAt: LATER },
+    });
+  });
+
+  it('are not written over by a merge when they cannot be read', async () => {
+    const slug = freshSlug();
+    await storeDirectly(slug, { local: { status: 'will_go', updatedAt: EARLIER } });
+    getItem.mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await expect(mergeServerInterests(slug, [serverEntry(slug, 'remote', 'maybe', LATER)]))
+      .rejects.toThrow('storage unavailable');
+
+    expect(await storedFor(slug)).toEqual({ local: { status: 'will_go', updatedAt: EARLIER } });
+  });
+
+  it('read as none when the stored value is corrupt, so picks can be saved again', async () => {
+    const slug = freshSlug();
+    await AsyncStorage.setItem(`user:interests:v2:${slug}`, 'not json');
+
+    expect(await hydrateInterests(slug)).toEqual({});
+  });
+});
+
+describe('two picks set at once on an edition not read yet', () => {
+  it('both stay, on top of the stored ones', async () => {
+    const slug = freshSlug();
+    await AsyncStorage.setItem(`user:interests:v2:${slug}`, JSON.stringify({ a1: { status: 'will_go', updatedAt: EARLIER } }));
+    setCurrentTimeMs(LATER);
+
+    await Promise.all([setInterest(slug, 'a2', 'maybe'), setInterest(slug, 'a3', 'dont_go')]);
+
+    expect(await storedFor(slug)).toEqual({
+      a1: { status: 'will_go', updatedAt: EARLIER },
+      a2: { status: 'maybe', updatedAt: LATER },
+      a3: { status: 'dont_go', updatedAt: LATER },
+    });
+  });
+});

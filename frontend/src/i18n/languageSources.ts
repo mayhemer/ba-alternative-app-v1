@@ -35,10 +35,13 @@ export function applySystemLanguage(): void {
 /**
  * Restores the choice made in Settings in an earlier session. StartupGate
  * waits for it (store/uiStatePersistence), so the app opens in that language.
- * Never rejects: a missing, unknown or unreadable value leaves the system's.
+ * A missing (null) or unknown value leaves the system's. Storage that cannot be
+ * read at all (the phone not unlocked since a restart) rejects, like every other
+ * startup read: startup keeps the splash up and calls this again
+ * (store/uiStatePersistence), rather than guessing.
  */
 export async function loadLanguageChoice(): Promise<void> {
-  const stored = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
+  const stored = await AsyncStorage.getItem(STORAGE_KEY);
   const known = LANGUAGE_CHOICES.find((option) => option === stored);
   if (known !== undefined) {
     setLanguageChoice(known);

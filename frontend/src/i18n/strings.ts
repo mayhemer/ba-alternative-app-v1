@@ -83,6 +83,10 @@ const en = {
   splashScreen: {
     loading: 'Loading brutal data',
     retry: 'Retry',
+    // The app was started before the phone was unlocked: its data is locked.
+    waitingForUnlock: 'Waiting for phone unlock',
+    // The phone is unlocked, yet the app's data cannot be read; still retried.
+    storageUnreadable: 'Cannot read app data, retrying',
   },
 
   artistListScreen: {
@@ -328,6 +332,8 @@ const cs: Strings = {
   splashScreen: {
     loading: 'Načítám brutální data',
     retry: 'Zkusit znovu',
+    waitingForUnlock: 'Čekám na odemčení telefonu',
+    storageUnreadable: 'Nelze načíst data aplikace, zkouším znovu',
   },
 
   artistListScreen: {

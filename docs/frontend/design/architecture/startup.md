@@ -6,7 +6,7 @@
 `RootGate`:
 
 ```
-resolve slug → install the time mode
+storage readable (StorageGate) → resolve slug → install the time mode
              → (load external data ∥ E2E seed, then hydrate local state ∥ load fonts) → all done
              → lift splash, render full UI → (logged in) server interest sync
 ```
@@ -21,8 +21,41 @@ One `Promise.all([startSync(...), hydrateLocalState(slug)])` resolution flips sp
 what caused the UI-state restore races. Because external load resolves from whichever source
 produces data first — persisted cache or network — this gate no longer implies a round trip.
 
-Provider order (`App.tsx`): `AppProvider → AuthProvider → StartupGate → AppContent`, with the
-feature providers inside `AppContent` so they mount only once startup hydration has completed.
+Provider order (`App.tsx`): `StorageGate → AppProvider → AuthProvider → StartupGate → AppContent`,
+with the feature providers inside `AppContent` so they mount only once startup hydration has completed.
+
+## Storage that cannot be read yet
+
+iOS keeps an app's files locked until the phone is first unlocked after a restart, and its keychain
+whenever the phone is locked, yet it may start the app before that: for the lock-screen card's
+background refresh, a background fetch, or prewarming. A read that fails then is **not "nothing
+stored"**. Taking it for that once opened the app on the default edition, with no picks and signed
+out, after the phone had run flat overnight; the next pick would have replaced all the stored ones.
+So:
+
+- **iOS does not start React Native while protected data is unavailable**
+  (`plugins/withUnlockedReactStart.js` replaces the generated `SceneDelegate`): it starts once iOS
+  reports the data available, or when the scene comes to the foreground, whichever is first. The
+  card's background refresh is native and needs no JS.
+- **Every startup read of the user's state waits until it succeeds**
+  (`store/storageReadable.ts`, `readWhenStorageReadable`): it is tried again every second and at once
+  when the app becomes active, and never answers a fallback. This covers the selected edition
+  (`AppProvider`), the session's keychain read (`AuthProvider`: the session stays "being restored",
+  not signed out), `hydrateLocalState` (StartupGate, the language chosen in Settings included) and the
+  saved screen (`AppShell`). A value that was read but cannot be parsed still falls back to its
+  default; only storage failing waits.
+- **Nothing mounts before both stores can be read**: `store/StorageGate.tsx`, above every provider,
+  reads the stored-data manifest (`AsyncStorage.getAllKeys`) and the session's keychain entry
+  (`probeTokenStorage`). While it waits, the splash says what for: *Waiting for phone unlock* when the
+  read failed with the app in the background, *Cannot read app data, retrying* when it failed with
+  the app active (the phone is unlocked, so the storage itself fails; still retried, since nothing is
+  safe to write over data that could not be read). On a normal launch the probe answers at once and
+  the native splash stays up until StartupGate takes it down.
+- **Nothing is written before it has been read**: picks and notes are written whole per edition, so
+  `setInterest`, `mergeServerInterests`, `setNote` and `mergeServerNotes` read an edition that is not
+  loaded yet first, and reject without writing if they cannot; concurrent first writes share that
+  read. `saveFriends` and `saveMyShare` refuse an edition never read. UI state
+  (`uiStatePersistence`) drops its writes until its snapshot has been read.
 
 ---
 
@@ -106,7 +139,9 @@ proposed path if it is picked up again.
 ## Splash Screen
 
 - Native splash is held at module scope in `App.tsx` (`preventAutoHideAsync`) so the BA image
-  stays up while the JS bundle evaluates; `StartupGate` owns the handover once it has painted.
-- Shown while startup is in flight; activity spinner.
+  stays up while the JS bundle evaluates; `StartupGate` owns the handover once it has painted, and
+  `StorageGate` takes it down only when a read has to wait, so its message shows.
+- Shown while startup is in flight; activity spinner. Its line says *Loading brutal data*, or what a
+  storage read waits for ([Storage that cannot be read yet](#storage-that-cannot-be-read-yet)).
 - On success: navigate to default or last-used screen.
 - On error: show message + retry button.

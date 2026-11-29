@@ -12,7 +12,10 @@ the phone.
 The build is a Release simulator build made with `xcodebuild` from the prebuilt `ios/` folder, into
 `~/Library/Developer/Xcode/DerivedData/BrutalAssaultalt-e2e` (outside `ios/`, so a prebuild keeps it),
 for the Mac's own architecture only, with the `e2e-ios-sim` profile's env from `eas.json`
-(`scripts/lib/iosLocalBuild.ts`).
+(`scripts/lib/iosLocalBuild.ts`). It is signed to run locally (ad hoc, no team or profile), so it
+carries its entitlements: an unsigned build has no keychain access, and the app then waits on its
+splash for storage it can never read ([startup.md](../design/architecture/startup.md), *Storage that
+cannot be read yet*).
 It covers the working tree's JS, and its native code as of the last `npm run prebuild:ios` — run that
 first after changing `app.json`, a config plugin or a native dependency. The first build takes about
 7 minutes, later ones about one.

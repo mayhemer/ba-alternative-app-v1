@@ -168,10 +168,13 @@ const SESSION_EXPIRY_BUFFER_MS = 5 * 60 * 1000; // 5 minutes
 /**
  * Loads stored tokens and validates/refreshes them.
  * Returns valid tokens or null if no session exists or refresh fails.
- * Called once on app launch.
+ * Called once on app launch, with a `load` that waits until the keychain can be
+ * read (AuthContext): a keychain still locked is not "no session".
  */
-export async function tryRestoreSession(): Promise<StoredTokens | null> {
-  const stored = await loadTokens();
+export async function tryRestoreSession(
+  load: () => Promise<StoredTokens | null> = loadTokens,
+): Promise<StoredTokens | null> {
+  const stored = await load();
   if (stored === null) { return null; }
   if (stored.expiresAt - realTimeMs() > SESSION_EXPIRY_BUFFER_MS) { return stored; }
   return refreshTokens(stored.refreshToken);

@@ -80,6 +80,20 @@ describe('at launch', () => {
     expect(languageChoice()).toBe('system');
     expect(appLanguage()).toBe('en');
   });
+
+  // Storage that cannot be read (the phone not unlocked since a restart) is not
+  // "nothing chosen": the read rejects, and startup waits and reads it again
+  // (store/uiStatePersistence), like every other startup read.
+  it('rejects when the stored choice cannot be read, so startup waits for it', async () => {
+    saveLanguageChoice('en');
+    setLanguageChoice('system');
+    const getItem = AsyncStorage.getItem as jest.MockedFunction<typeof AsyncStorage.getItem>;
+    getItem.mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await expect(loadLanguageChoice()).rejects.toThrow('storage unavailable');
+
+    expect(languageChoice()).toBe('system');
+  });
 });
 
 describe('choosing in Settings', () => {

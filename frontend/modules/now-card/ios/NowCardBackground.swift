@@ -7,7 +7,10 @@ import Foundation
 // Asks iOS to wake the app at the card's next change. iOS decides when (often
 // later, sometimes never: it weighs how often the app is used), so this only
 // improves the card; the app open stays the reliable refresh. The work is all
-// native: no JS runs. The identifier is in Info.plist
+// native and needs no JS. The wake starts the app's process, and may connect
+// its scene, which would start React Native: while the phone is locked that
+// waits for the unlock (plugins/withUnlockedReactStart.js), as the app's data
+// cannot be read before it. The identifier is in Info.plist
 // (BGTaskSchedulerPermittedIdentifiers, plugins/withNowCard.js).
 
 enum NowCardBackground {

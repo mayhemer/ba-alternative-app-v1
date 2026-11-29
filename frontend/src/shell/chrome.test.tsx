@@ -105,6 +105,8 @@ function Controls() {
 beforeEach(async () => {
   seedEdition();
   setLensScope(DEFAULT_SCOPE);
+  // Friends are written only for an edition that has been read (cache/socialCache).
+  await hydrateSocial(SLUG);
   await saveFriends(SLUG, [{ token: 'ta', label: 'Anna', slug: SLUG, interests: { alpha: 'will_go' }, fetchedAt: 0 }]);
   await hydrateSocial(SLUG);
   await setInterest(SLUG, 'alpha', 'will_go');

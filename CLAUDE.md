@@ -37,6 +37,12 @@ You are a senior engineer with experience in writing expo/react native/aws fulls
 - Place frontend files by the rules in docs/frontend/design/architecture/overview.md (*Where a file goes*): screens/, features/, shell/, lib/, ui/, hooks/, utils/; an element's component, model and tests stay side by side.
 - Imports point downward: shell → screens → features → lib or ui → hooks, both → utils. lib/ is festival logic without React; ui/ and hooks/ are generic, without festival logic; they never import each other. Lint enforces it; exceptions are in overview.md.
 
+### Stored data: a failed read is never "nothing stored"
+- Storage that cannot be read (iOS keeps files and keychain locked until the phone is unlocked, and may start the app before that) is waited for, never replaced by a default. This applies to every read of stored user state, critical or not (edition, session, picks, notes, friends, UI state, language): read it through `readWhenStorageReadable` (store/storageReadable), which retries and keeps the splash saying what it waits for.
+- Only a missing value (`null`) takes the default, and only a value that was read but cannot be parsed falls back.
+- Nothing is written before it has been read: a store written whole (a map, a list) reads first and refuses the write if that read fails.
+- New stored state, or a new reader of it, must follow this before it ships. How, in this codebase: docs/frontend/design/architecture/startup.md, *Storage that cannot be read yet*.
+
 ## Tests
 - Write or update tests before the code, and show that they fail for the expected reason.
 - Unit tests for each element's model function, boundaries included.

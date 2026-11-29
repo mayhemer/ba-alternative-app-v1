@@ -117,9 +117,10 @@ type AppState = {
 };
 ```
 
-- `selectedSlug` is the only value persisted here (`app:selectedSlug`). It is `null` only until
-  the startup read resolves, and always falls back to `DEFAULT_SLUG` — it can never stay null
-  and deadlock the startup gate.
+- `selectedSlug` is the only value persisted here (`app:selectedSlug`). It is `null` until the
+  startup read succeeds, then the stored slug or `DEFAULT_SLUG` when none is stored. A read that
+  fails is retried, never replaced by `DEFAULT_SLUG`; the startup gate keeps the splash up
+  meanwhile ([startup.md](startup.md), *Storage that cannot be read yet*).
 - Slug switcher lives in Settings screen only.
 - Context exposes only the slug and the loading/error setters. Cache-change
   notification deliberately does **not** live here — see *Cache change notification* in [data-layer.md](data-layer.md).

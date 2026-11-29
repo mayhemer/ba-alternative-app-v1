@@ -53,3 +53,16 @@ export async function clearTokens(): Promise<void> {
   }
   await SecureStore.deleteItemAsync(STORAGE_KEY);
 }
+
+/**
+ * Reads the stored session's entry and drops it, to learn whether the keychain
+ * can be read now: rejects while it cannot (an iOS keychain stays locked until
+ * the phone is unlocked). store/StorageGate waits on it before anything reads
+ * the session. The web's localStorage cannot be locked.
+ */
+export async function probeTokenStorage(): Promise<void> {
+  if (Platform.OS === 'web') {
+    return;
+  }
+  await SecureStore.getItemAsync(STORAGE_KEY);
+}

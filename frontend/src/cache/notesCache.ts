@@ -27,6 +27,25 @@ export function getLocalNotes(slug: string): Record<string, LocalNote> {
   return loaded[slug] ?? {};
 }
 
+// Every write puts the edition's whole map, so it must start from what is stored:
+// an edition not read yet is read first, and if that fails the write fails with
+// it, leaving the stored notes as they are. Writes that wait for the same read
+// share it, so each one lands on top of the one before. A loaded edition does not
+// wait at all, which keeps a burst of writes in order.
+const reads: Record<string, Promise<unknown> | undefined> = {};
+
+async function ensureNotesRead(slug: string): Promise<void> {
+  if (loaded[slug] !== undefined) {
+    return;
+  }
+  let read = reads[slug];
+  if (read === undefined) {
+    read = hydrateNotes(slug).finally(() => { delete reads[slug]; });
+    reads[slug] = read;
+  }
+  await read;
+}
+
 /** Loads an edition's notes from storage into memory. Corrupt data reads as none. */
 export async function hydrateNotes(slug: string): Promise<Record<string, LocalNote>> {
   const raw = await AsyncStorage.getItem(notesKey(slug));
@@ -47,8 +66,14 @@ async function persist(slug: string, map: Record<string, LocalNote>): Promise<vo
   await AsyncStorage.setItem(notesKey(slug), JSON.stringify(map));
 }
 
-/** Saves one artist's note, stamped with the real time. '' clears it. */
+/**
+ * Saves one artist's note, stamped with the real time. '' clears it. Notes not
+ * loaded yet are read first; rejects without writing if they cannot be.
+ */
 export async function setNote(slug: string, artistId: string, text: string): Promise<LocalNote> {
+  if (loaded[slug] === undefined) {
+    await ensureNotesRead(slug);
+  }
   const record: LocalNote = { text, updatedAt: realTimeMs() };
   await persist(slug, { ...getLocalNotes(slug), [artistId]: record });
   return record;
@@ -57,11 +82,16 @@ export async function setNote(slug: string, artistId: string, text: string): Pro
 /**
  * Merges the server's notes into the device's: per artist, the newer updatedAt
  * wins; a tie keeps the device's. A text that is not a string reads as cleared.
+ * Starts from the stored notes (read first if not loaded); rejects without
+ * writing if they cannot be.
  */
 export async function mergeServerNotes(
   slug: string,
   serverNotes: DbUserNote[],
 ): Promise<Record<string, LocalNote>> {
+  if (loaded[slug] === undefined) {
+    await ensureNotesRead(slug);
+  }
   const merged: Record<string, LocalNote> = { ...getLocalNotes(slug) };
 
   for (const item of serverNotes) {

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { readWhenStorageReadable } from './storageReadable';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -70,17 +71,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     lastError: null,
   });
 
-  // Resolve selectedSlug from AsyncStorage on mount. Always dispatches a real
-  // slug — falling back to DEFAULT_SLUG on a missing value or a read error — so
-  // the slug can never stay null and deadlock StartupGate's first-sync gate.
+  // Resolve selectedSlug from AsyncStorage on mount: the stored slug, or
+  // DEFAULT_SLUG when none is stored. A read that fails is not "none stored"
+  // (the phone not unlocked since a restart): it is read again until it can be
+  // (store/storageReadable), and StartupGate keeps the splash up meanwhile, since
+  // the slug stays null.
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY_SLUG)
-      .then((stored) => {
-        dispatch({ type: 'SET_SLUG', slug: stored ?? DEFAULT_SLUG });
-      })
-      .catch(() => {
-        dispatch({ type: 'SET_SLUG', slug: DEFAULT_SLUG });
-      });
+    void readWhenStorageReadable(() => AsyncStorage.getItem(STORAGE_KEY_SLUG)).then((stored) => {
+      dispatch({ type: 'SET_SLUG', slug: stored ?? DEFAULT_SLUG });
+    });
   }, []);
 
   // Persist selectedSlug to AsyncStorage whenever it changes. Skipped while

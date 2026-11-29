@@ -22,6 +22,7 @@ import { NowCardSync } from './NowCardSync';
 import { AppNavigator, DRAWER_ROUTE_NAMES } from '../navigation/AppNavigator';
 import { restoredNavState, savedNavState } from '../navigation/navState';
 import { useSelectedSlug } from '../store/AppContext';
+import { readWhenStorageReadable } from '../store/storageReadable';
 import { BackHistoryTracker } from '../navigation/BackHistoryTracker';
 import { observe, type ScreenName } from '../navigation/backHistory';
 import { navigationRef } from '../navigation/navigationRef';
@@ -60,7 +61,9 @@ export function AppShell() {
   // that is gone (Conflicts became My plan).
   useEffect(() => {
     async function restoreState(): Promise<void> {
-      const stored = await AsyncStorage.getItem(NAV_STATE_KEY);
+      // Read again until storage can be read (store/storageReadable): a failed
+      // read is not "nothing saved".
+      const stored = await readWhenStorageReadable(() => AsyncStorage.getItem(NAV_STATE_KEY));
       setInitialState(restoredNavState(stored === null ? null : JSON.parse(stored), slug, DRAWER_ROUTE_NAMES));
       setIsReady(true);
     }

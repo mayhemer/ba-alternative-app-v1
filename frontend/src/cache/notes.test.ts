@@ -228,3 +228,91 @@ describe('a note saved while the app shows another time', () => {
     expect(record).toEqual({ text: 'x', updatedAt: LATER });
   });
 });
+
+// ── Never written before they have been read ──────────────────────────────────
+//
+// As with the picks (interests.test.ts): the edition's notes are written whole,
+// so a note saved before the stored ones were read would replace all of them.
+
+describe('notes that have not been read yet', () => {
+  const getItem = AsyncStorage.getItem as jest.MockedFunction<typeof AsyncStorage.getItem>;
+
+  async function storeDirectly(slug: string, map: Record<string, LocalNote>): Promise<void> {
+    await AsyncStorage.setItem(`user:notes:v1:${slug}`, JSON.stringify(map));
+  }
+
+  it('are read before a new note is saved, so the stored ones stay', async () => {
+    const slug = freshSlug();
+    await storeDirectly(slug, { a1: { text: 'old', updatedAt: EARLIER } });
+    setCurrentTimeMs(LATER);
+
+    await setNote(slug, 'a2', 'new');
+
+    expect(await storedFor(slug)).toEqual({
+      a1: { text: 'old', updatedAt: EARLIER },
+      a2: { text: 'new', updatedAt: LATER },
+    });
+  });
+
+  it('are not written over when they cannot be read', async () => {
+    const slug = freshSlug();
+    await storeDirectly(slug, { a1: { text: 'old', updatedAt: EARLIER } });
+    getItem.mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await expect(setNote(slug, 'a2', 'new')).rejects.toThrow('storage unavailable');
+
+    expect(await storedFor(slug)).toEqual({ a1: { text: 'old', updatedAt: EARLIER } });
+  });
+
+  it('are read before the server\'s are merged in, so a local-only note stays', async () => {
+    const slug = freshSlug();
+    await storeDirectly(slug, { local: { text: 'mine', updatedAt: EARLIER } });
+
+    await mergeServerNotes(slug, [serverNote(slug, 'remote', 'theirs', LATER)]);
+
+    expect(await storedFor(slug)).toEqual({
+      local: { text: 'mine', updatedAt: EARLIER },
+      remote: { text: 'theirs', updatedAt: LATER },
+    });
+  });
+
+  it('are not written over by a merge when they cannot be read', async () => {
+    const slug = freshSlug();
+    await storeDirectly(slug, { local: { text: 'mine', updatedAt: EARLIER } });
+    getItem.mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await expect(mergeServerNotes(slug, [serverNote(slug, 'remote', 'theirs', LATER)]))
+      .rejects.toThrow('storage unavailable');
+
+    expect(await storedFor(slug)).toEqual({ local: { text: 'mine', updatedAt: EARLIER } });
+  });
+});
+
+describe('two notes saved at once', () => {
+  it('both stay on an edition not read yet, on top of the stored ones', async () => {
+    const slug = freshSlug();
+    await AsyncStorage.setItem(`user:notes:v1:${slug}`, JSON.stringify({ a1: { text: 'old', updatedAt: EARLIER } }));
+    setCurrentTimeMs(LATER);
+
+    await Promise.all([setNote(slug, 'a2', 'two'), setNote(slug, 'a3', 'three')]);
+
+    expect(await storedFor(slug)).toEqual({
+      a1: { text: 'old', updatedAt: EARLIER },
+      a2: { text: 'two', updatedAt: LATER },
+      a3: { text: 'three', updatedAt: LATER },
+    });
+  });
+
+  it('both stay on an edition already read', async () => {
+    const slug = freshSlug();
+    await hydrateNotes(slug);
+    setCurrentTimeMs(LATER);
+
+    await Promise.all([setNote(slug, 'a2', 'two'), setNote(slug, 'a3', 'three')]);
+
+    expect(await storedFor(slug)).toEqual({
+      a2: { text: 'two', updatedAt: LATER },
+      a3: { text: 'three', updatedAt: LATER },
+    });
+  });
+});

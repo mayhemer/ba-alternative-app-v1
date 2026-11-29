@@ -40,6 +40,12 @@ const setItem = AsyncStorage.setItem as jest.MockedFunction<typeof AsyncStorage.
 // Lets the mocked storage promises settle while timers are faked.
 const flush = async (): Promise<void> => { await Promise.resolve(); await Promise.resolve(); };
 
+// The app writes only state it has read (see "before the stored state has been
+// read" below), so the shared module is read once before the write cases run.
+beforeAll(async () => {
+  await hydrateLocalState('ba2025');
+});
+
 beforeEach(() => {
   jest.useFakeTimers();
 });
@@ -177,11 +183,71 @@ describe('hydrating at startup', () => {
     expect(Array.isArray(getUiState('hiddenCategories'))).toBe(true);
   });
 
-  it('never rejects when storage itself fails', async () => {
+  // A storage that cannot be read (the phone not unlocked since a restart) is not
+  // "nothing stored": StartupGate waits and reads again, rather than opening the
+  // app on defaults that would then be written over the real values.
+  it('rejects when storage itself fails, so startup waits instead of using defaults', async () => {
     const getItem = AsyncStorage.getItem as jest.MockedFunction<typeof AsyncStorage.getItem>;
     getItem.mockRejectedValueOnce(new Error('storage unavailable'));
 
-    await expect(hydrateLocalState('ba2025')).resolves.toBeUndefined();
+    await expect(hydrateLocalState('ba2025')).rejects.toThrow('storage unavailable');
+  });
+});
+
+// ── Nothing is written before it has been read ────────────────────────────────
+
+describe('before the stored state has been read', () => {
+  function freshModules(): {
+    persistence: typeof import('./uiStatePersistence');
+    storage: typeof AsyncStorage;
+  } {
+    let persistence: typeof import('./uiStatePersistence') | undefined;
+    let storage: typeof AsyncStorage | undefined;
+    jest.isolateModules(() => {
+      storage = require('@react-native-async-storage/async-storage');
+      persistence = require('./uiStatePersistence');
+    });
+    return { persistence: persistence!, storage: storage! };
+  }
+
+  it('does not write a change over the stored state', async () => {
+    const { persistence, storage } = freshModules();
+    await storage.setItem(KEY_HIDDEN, JSON.stringify(['c7']));
+    const freshSetItem = storage.setItem as jest.MockedFunction<typeof AsyncStorage.setItem>;
+    freshSetItem.mockClear();
+
+    persistence.setHiddenCategories(['c1']);
+    jest.advanceTimersByTime(DEBOUNCE_MS);
+    await flush();
+
+    expect(freshSetItem).not.toHaveBeenCalled();
+    expect(await storage.getItem(KEY_HIDDEN)).toBe(JSON.stringify(['c7']));
+  });
+
+  it('does not write after a read that failed', async () => {
+    const { persistence, storage } = freshModules();
+    const freshGetItem = storage.getItem as jest.MockedFunction<typeof AsyncStorage.getItem>;
+    const freshSetItem = storage.setItem as jest.MockedFunction<typeof AsyncStorage.setItem>;
+    freshGetItem.mockRejectedValueOnce(new Error('storage unavailable'));
+    await persistence.hydrateLocalState('ba2025').catch(() => undefined);
+    freshSetItem.mockClear();
+
+    persistence.setHiddenCategories(['c1']);
+    jest.advanceTimersByTime(DEBOUNCE_MS);
+    await flush();
+
+    expect(freshSetItem).not.toHaveBeenCalled();
+  });
+
+  it('writes changes again once it has been read', async () => {
+    const { persistence, storage } = freshModules();
+    await persistence.hydrateLocalState('ba2025');
+
+    persistence.setHiddenCategories(['c1']);
+    jest.advanceTimersByTime(DEBOUNCE_MS);
+    await flush();
+
+    expect(await storage.getItem(KEY_HIDDEN)).toBe(JSON.stringify(['c1']));
   });
 });
 

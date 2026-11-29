@@ -195,7 +195,9 @@ NEXT: HOODED MENACE                                    break
   (iOS 18+: counting up past it, `2 min`; `0:00` before iOS 18). After the day's last span it reads "Today's plan is over"; after the last
   span of a list cut to fit, it stays on that span.
 - **Refreshes:** every app open (the hand-over, below), plus background refresh when iOS grants it
-  (asked for at each next change; no JS runs).
+  (asked for at each next change; native, no JS needed). Such a wake can start the app's process
+  while the phone is locked; React Native then waits for the unlock
+  ([startup.md](architecture/startup.md), *Storage that cannot be read yet*).
 - A card lives at most 8 hours; a refresh in the front restarts one older than 7.
 - No permission prompt: Live Activities have their own per-app switch in the system settings, on by
   default. The card appears at the first app open inside the window (an automatic 08:00 start needs

@@ -14,7 +14,8 @@ import {
   tryRestoreSession,
   SESSION_EXPIRY_BUFFER_MS,
 } from './authService';
-import { clearTokens, type StoredTokens } from './tokenStorage';
+import { clearTokens, loadTokens, type StoredTokens } from './tokenStorage';
+import { readWhenStorageReadable } from '../store/storageReadable';
 import { realTimeMs } from '../utils/clock';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -53,9 +54,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // them without requiring re-renders or inclusion in dependency arrays.
   const tokensRef = useRef<StoredTokens | null>(null);
 
-  // Restore session from secure storage on mount.
+  // Restore session from secure storage on mount. A keychain that cannot be read
+  // yet (an iOS phone not unlocked) is read again until it can, the session
+  // staying "being restored" meanwhile: taking it for "no session" signed the
+  // user out (store/storageReadable). Only a failed refresh ends signed out.
   useEffect(() => {
-    tryRestoreSession()
+    tryRestoreSession(() => readWhenStorageReadable(loadTokens))
       .then((tokens) => {
         if (tokens !== null) {
           tokensRef.current = tokens;
